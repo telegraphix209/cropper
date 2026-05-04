@@ -1,5 +1,5 @@
 """
-PDF Margin Cropper with Label Strip
+The Crappy Cropper
 
 A Streamlit web application that processes PDF files by:
 - Cropping 0.25 inches from left and right margins
@@ -18,14 +18,43 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from streamlit_lottie import st_lottie
+import requests
 
-st.set_page_config(page_title="PDF Margin Cropper", page_icon="📄")
+st.set_page_config(page_title="The Crappy Cropper", page_icon="📄")
 
-st.title("PDF Margin Cropper")
+st.title("The Crappy Cropper")
 st.markdown("""
-Upload one or more PDF files to automatically crop 0.25 inches from both the **left** and **right** margins.
+Upload one or more PDF files to automatically crop a specified amount from both the **left** and **right** margins.
+Note that this utility does NOT rotate the file for you. Your PDF must first be in the correct orientation.
+For example, if your file is 36X24 and you crop 0.25 inches, it will be cropped to 35.5X24. If your file is 24X36 and you crop 0.25 inches, it will be cropped to 23.5X36.
 The processed files will be available for download with a `.v2.pdf` suffix.
 """)
+
+# User-configurable crop amount (inches)
+crop_inches = st.number_input(
+    "Crop amount from each side (inches)",
+    min_value=0.0,
+    max_value=2.0,
+    value=0.0,
+    step=0.05,
+    format="%.2f"
+)
+
+# Footer in small text at bottom right of UI
+st.markdown("""
+<style>
+.footer {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    padding: 10px;
+    font-size: 8px;
+    color: #666;
+}
+</style>
+<div class="footer">PUPS Tools and Utilities, 260320, John Chin</div>
+""", unsafe_allow_html=True)
 
 
 def create_label_strip(filename, date_modified, width_pts, height_pts, page_width_pts, total_height_pts):
@@ -59,7 +88,7 @@ def create_label_strip(filename, date_modified, width_pts, height_pts, page_widt
     date_str = date_modified.strftime("%Y-%m-%d %H:%M")
 
     # Create label text
-    label_text = f"{filename}  |  Modified: {date_str}  |  Original: {dim_text}"
+    label_text = f"{filename}  |  Processed: {date_str}  |  Original: {dim_text}"
 
     # Draw text in large bold, centered in the label strip at the top of the page
     c.setFont("Helvetica-Bold", 14)
@@ -74,19 +103,20 @@ def create_label_strip(filename, date_modified, width_pts, height_pts, page_widt
     return label_buffer
 
 
-def process_pdf(uploaded_file):
+def process_pdf(uploaded_file, crop_inches=0.0):
     """
     Process a PDF file by adding a label strip and cropping margins.
 
     Args:
         uploaded_file: Streamlit uploaded file object
+        crop_inches (float): Amount to crop from left and right margins in inches
 
     Returns:
         tuple: (new_filename, output_buffer) - The processed filename and PDF buffer
     """
     reader = PdfReader(uploaded_file)
     writer = PdfWriter()
-    crop_points = 18  # 0.25 inches in points (72 points per inch)
+    crop_points = crop_inches * 72  # Convert inches to points (72 points per inch)
 
     # Get file info
     filename = uploaded_file.name
@@ -155,7 +185,7 @@ if uploaded_files:
     for i, uploaded_file in enumerate(uploaded_files):
         status_text.text(f"Processing {uploaded_file.name}... ({i + 1}/{len(uploaded_files)})")
         try:
-            new_filename, output_buffer = process_pdf(uploaded_file)
+            new_filename, output_buffer = process_pdf(uploaded_file, crop_inches)
             processed_files.append((new_filename, output_buffer))
         except Exception as e:
             st.error(f"Error processing {uploaded_file.name}: {e}")
@@ -166,7 +196,17 @@ if uploaded_files:
 
     if processed_files:
         st.success(f"Successfully processed {len(processed_files)} file(s)!")
-        st.balloons()
+        # Lottie animation for success
+        try:
+            lottie_url = "https://lottie.host/4b880241-942d-4223-8f4c-4467038a7e66/5X8z1x8X1x.json"
+            r = requests.get(lottie_url, timeout=5)
+            if r.status_code == 200:
+                lottie_json = r.json()
+                st_lottie(lottie_json, height=200, key="success")
+            else:
+                st.balloons()
+        except:
+            st.balloons()
 
         if len(processed_files) == 1:
             filename, buffer = processed_files[0]
